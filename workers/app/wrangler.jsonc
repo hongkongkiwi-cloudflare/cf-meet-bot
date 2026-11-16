@@ -15,5 +15,5 @@
   ],
   "ai": { "binding": "AI" },
   "triggers": { "crons": ["* * * * *"] },
-  "vars": { "APP_ORIGIN": "https://cmt-dev-app.savage-apps.workers.dev", "GOOGLE_CLIENT_ID": "", "LINEAR_CLIENT_ID": "" }
+  "vars": { "APP_ORIGIN": "https://cmt-dev-app.savage-apps.workers.dev", "GOOGLE_CLIENT_ID": "153423837040-1n58ob1sh56024tg66kge5ei72cu333i.apps.googleusercontent.com", "LINEAR_CLIENT_ID": "" }
 }
