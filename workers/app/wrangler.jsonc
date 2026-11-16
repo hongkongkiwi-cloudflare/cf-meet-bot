@@ -1,12 +1,13 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "cmt-dev-app",
-  "workers_dev": false,
+  "workers_dev": true,
   "preview_urls": false,
   "main": "src/index.ts",
   "compatibility_date": "2026-11-14",
   "assets": { "directory": "../../apps/web/dist", "binding": "ASSETS", "not_found_handling": "single-page-application", "run_worker_first": ["/api/*", "/auth/*", "/health"] },
-  "d1_databases": [{ "binding": "JOBS", "database_name": "cmt-dev-meeting-jobs", "migrations_dir": "../pipeline/migrations" }],
+  "d1_databases": [{ "binding": "JOBS", "database_name": "cmt-dev-meeting-jobs",
+      "database_id": "ee17dfcf-a8d2-4cc3-a17f-0f12692842eb", "migrations_dir": "../pipeline/migrations" }],
   "r2_buckets": [{ "binding": "ARTIFACTS", "bucket_name": "cmt-dev-private-artifacts" }],
   "services": [
     { "binding": "CAPTURE_RUNNER", "service": "cmt-dev-capture-spike" },
@@ -14,5 +15,5 @@
   ],
   "ai": { "binding": "AI" },
   "triggers": { "crons": ["* * * * *"] },
-  "vars": { "APP_ORIGIN": "", "GOOGLE_CLIENT_ID": "", "LINEAR_CLIENT_ID": "" }
+  "vars": { "APP_ORIGIN": "https://cmt-dev-app.savage-apps.workers.dev", "GOOGLE_CLIENT_ID": "", "LINEAR_CLIENT_ID": "" }
 }

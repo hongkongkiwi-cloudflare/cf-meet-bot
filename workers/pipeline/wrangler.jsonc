@@ -3,13 +3,14 @@
   "name": "cmt-dev-pipeline",
   "main": "src/index.ts",
   "compatibility_date": "2026-11-13",
-  "workers_dev": false,
+  "workers_dev": true,
   "preview_urls": false,
   "ai": { "binding": "AI" },
   "r2_buckets": [{ "binding": "ARTIFACTS", "bucket_name": "cmt-dev-private-artifacts" }],
   // Deployment setup required: supply the real database_id after provisioning.
   // No placeholder UUID is a deployed D1 binding.
-  "d1_databases": [{ "binding": "JOBS", "database_name": "cmt-dev-meeting-jobs", "migrations_dir": "migrations" }],
+  "d1_databases": [{ "binding": "JOBS", "database_name": "cmt-dev-meeting-jobs",
+      "database_id": "ee17dfcf-a8d2-4cc3-a17f-0f12692842eb", "migrations_dir": "migrations" }],
   // Admin-only local bridge. Set both distinct >=32-byte secrets with wrangler secret.
   // INGEST_ADMIN_TOKEN and INGEST_SIGNING_KEY are never committed as vars.
   // Empty organization fails closed. Deployment needs an explicit protected route.
