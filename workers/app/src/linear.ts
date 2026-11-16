@@ -13,7 +13,7 @@ export interface LinearOptions { teams: Option[]; projects: Option[]; assignees:
 export class AmbiguousWrite extends Error {}
 export async function graphql(token: string, query: string, variables: Record<string, unknown>, writing = false): Promise<Record<string, unknown>> {
   let response: Response;
-  try { response = await fetch("https://api.linear.app/graphql", { method: "POST", redirect: "error", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ query, variables }), signal: AbortSignal.timeout(20_000) }); }
+  try { response = await fetch("https://api.linear.app/graphql", { method: "POST", redirect: "manual", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ query, variables }), signal: AbortSignal.timeout(20_000) }); }
   catch { if (writing) throw new AmbiguousWrite("Issue creation outcome is unknown"); throw new HttpError(502, "Linear is unavailable"); }
   if (!response.ok) {
     if (writing && response.status >= 500) throw new AmbiguousWrite("Issue creation outcome is unknown");

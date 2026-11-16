@@ -55,7 +55,7 @@ function query(input: string | URL | Request, init: RequestInit | undefined, syn
   const url = new URL(input instanceof Request ? input.url : String(input));
   assert.equal(url.origin + url.pathname, "https://www.googleapis.com/calendar/v3/calendars/primary/events");
   assert.equal(init?.method ?? "GET", "GET");
-  assert.equal(init?.redirect, "error");
+  assert.equal(init?.redirect, "manual");
   assert.equal(new Headers(init?.headers).get("authorization"), `Bearer ${token}`);
   assert.ok(init?.signal);
   assert.deepEqual(Object.fromEntries(url.searchParams), {

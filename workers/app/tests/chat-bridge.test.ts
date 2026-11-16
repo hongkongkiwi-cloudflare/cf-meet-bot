@@ -88,7 +88,7 @@ async function fixture(t: TestContext) {
   t.mock.method(globalThis, "fetch", (async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = new Request(input, init);
     assert.equal(request.url, MCP, "Only the fixed read-only Linear MCP endpoint is reachable");
-    assert.equal(request.method, "POST"); assert.equal(request.redirect, "error");
+    assert.equal(request.method, "POST"); assert.equal(request.redirect, "manual");
     const token = request.headers.get("authorization") ?? "";
     assert.equal(token, "Bearer fixture-org", "Tool calls use the server-resolved workspace connection");
     const rpc = await request.json() as { id?: number; method: string; params?: Record<string, unknown> };

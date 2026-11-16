@@ -119,7 +119,7 @@ export async function syncCalendar(env: Env, org: string): Promise<{ fetched: nu
     const url = new URL("https://www.googleapis.com/calendar/v3/calendars/primary/events");
     url.search = new URLSearchParams({ timeMin: new Date(now).toISOString(), timeMax: new Date(horizon).toISOString(), singleEvents: "true", showDeleted: "true", orderBy: "startTime", maxResults: "250", ...(pageToken ? { pageToken } : {}) }).toString();
     let response: Response;
-    try { response = await fetch(url, { redirect: "error", headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(20_000) }); }
+    try { response = await fetch(url, { redirect: "manual", headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(20_000) }); }
     catch { throw new HttpError(502, "Calendar sync unavailable; no events were changed"); }
     if (!response.ok) throw new HttpError(502, "Calendar sync rejected. Reconnect Google if permissions expired.");
     const value = object(await boundedJson(response));

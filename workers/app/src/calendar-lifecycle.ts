@@ -29,7 +29,7 @@ async function finish(env: Env, id: string, status: RsvpStatus, event?: Normaliz
   return { status };
 }
 async function providerEvent(request: typeof fetch, url: string, token: string, eventId: string): Promise<NormalizedCalendarEvent> {
-  const response = await request(url, { method: "GET", redirect: "error", headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(20_000) });
+  const response = await request(url, { method: "GET", redirect: "manual", headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(20_000) });
   if (response.status === 401 || response.status === 403) { await response.body?.cancel(); throw new HttpError(409, "Reconnect calendar authorization"); }
   if (!response.ok) { await response.body?.cancel(); throw new Error("Calendar request failed"); }
   const event = normalizeCalendarEvent(await boundedJson(response, 256 * 1024));
@@ -104,7 +104,7 @@ export async function reconcileInvitation(env: Env, org: string, googleEventId: 
     if (ready.meta.changes !== 1) return await finish(env, operationId, "skipped", event);
     let response: Response;
     try {
-      response = await request(`${url}?sendUpdates=all`, { method: "PATCH", redirect: "error", signal: AbortSignal.timeout(20_000),
+      response = await request(`${url}?sendUpdates=all`, { method: "PATCH", redirect: "manual", signal: AbortSignal.timeout(20_000),
         headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", "If-Match": event.etag! }, body: JSON.stringify(buildSelfRsvpPatch(event)) });
     } catch { return await finish(env, operationId, "unknown", event); }
     if (response.ok) {

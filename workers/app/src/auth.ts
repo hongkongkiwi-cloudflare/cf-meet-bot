@@ -58,7 +58,7 @@ class OAuthExchangeRejected extends HttpError {
 }
 async function tokenRequest(url: string, params: URLSearchParams, basic?: string): Promise<Record<string, unknown>> {
   let response: Response;
-  try { response = await fetch(url, { method: "POST", redirect: "error", headers: { "Content-Type": "application/x-www-form-urlencoded", ...(basic ? { Authorization: `Basic ${basic}` } : {}) }, body: params, signal: AbortSignal.timeout(20_000) }); }
+  try { response = await fetch(url, { method: "POST", redirect: "manual", headers: { "Content-Type": "application/x-www-form-urlencoded", ...(basic ? { Authorization: `Basic ${basic}` } : {}) }, body: params, signal: AbortSignal.timeout(20_000) }); }
   catch { throw new HttpError(502, "OAuth provider unavailable"); }
   if (!response.ok) { await response.body?.cancel(); throw new OAuthExchangeRejected(response.status); }
   return object(await boundedJson(response, 64 * 1024));

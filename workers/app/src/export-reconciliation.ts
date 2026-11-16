@@ -100,7 +100,7 @@ export async function reconcileExport(env: Env, auth: AuthSession, input: Reconc
     const tokens = await decryptTokens(env, org, provider, connection.encrypted_tokens);
     if (tokens.expires_at > Date.now() + 60_000) {
       await fences(env, auth, row, provider, true);
-      const response = await fetch(`https://docs.googleapis.com/v1/documents/${encodeURIComponent(row.external_id)}`, { method: "GET", redirect: "error", headers: { Authorization: `Bearer ${tokens.access_token}` }, signal: AbortSignal.timeout(20_000) });
+      const response = await fetch(`https://docs.googleapis.com/v1/documents/${encodeURIComponent(row.external_id)}`, { method: "GET", redirect: "manual", headers: { Authorization: `Bearer ${tokens.access_token}` }, signal: AbortSignal.timeout(20_000) });
       if (response.status === 404) {
         await response.body?.cancel();
         result = { status: "unknown", externalFound: false, ...locator, reason: "not_found" };

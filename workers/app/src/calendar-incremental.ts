@@ -113,7 +113,7 @@ export async function syncCalendarIncremental(env: Env, org: string, options: { 
       url.search = new URLSearchParams({ singleEvents: "true", showDeleted: "true", maxResults: "250",
         ...(syncToken === null ? {} : { syncToken }), ...(pageToken === null ? {} : { pageToken }) }).toString();
       let response: Response;
-      try { response = await (options.fetch ?? fetch)(url, { method: "GET", redirect: "error", headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(20_000) }); }
+      try { response = await (options.fetch ?? fetch)(url, { method: "GET", redirect: "manual", headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(20_000) }); }
       catch { throw new HttpError(502, "Calendar sync unavailable"); }
       await current();
       if (response.status === 410) {

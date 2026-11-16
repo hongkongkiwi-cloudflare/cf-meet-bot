@@ -344,7 +344,7 @@ async function connectNotes(env: Env, provider: "google_drive" | "slack") {
 test("Google Docs export persists document identity before insertion and deduplicates without permission changes", async () => {
   const f = fixture(); await ready(f); await connectNotes(f.env, "google_drive"); const calls: string[] = [];
   const restore = mockFetch(async (input, init) => {
-    const url = String(input); calls.push(url); assert.equal(init?.redirect, "error");
+    const url = String(input); calls.push(url); assert.equal(init?.redirect, "manual");
     const body = JSON.parse(String(init?.body));
     if (url === "https://docs.googleapis.com/v1/documents") { assert.deepEqual(Object.keys(body), ["title"]); return Response.json({ documentId: "doc_123" }); }
     assert.equal(url, "https://docs.googleapis.com/v1/documents/doc_123:batchUpdate");
@@ -375,7 +375,7 @@ test("partial document insertion and replaced connector become unknown without c
 test("Slack uses private platform fallback only when Drive is disconnected and validates provider ok", async () => {
   const f = fixture(); await ready(f); await connectNotes(f.env, "slack"); let calls = 0;
   const restore = mockFetch(async (input, init) => {
-    calls++; assert.equal(String(input), "https://slack.com/api/chat.postMessage"); assert.equal(init?.redirect, "error");
+    calls++; assert.equal(String(input), "https://slack.com/api/chat.postMessage"); assert.equal(init?.redirect, "manual");
     const body = JSON.parse(String(init?.body)); assert.equal(body.channel, "C123"); assert.match(body.text, /https:\/\/app.example.com\/\?meeting=meeting/);
     assert.equal(body.parse, "none"); assert.equal(body.unfurl_links, false); assert.equal(body.unfurl_media, false);
     return Response.json({ ok: false, error: "not_in_channel" });

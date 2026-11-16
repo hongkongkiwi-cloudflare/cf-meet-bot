@@ -33,7 +33,7 @@ export function validateToolArguments(value: unknown, schema: Record<string, unk
   if (Object.keys(schema).some(key => ["$ref", "oneOf", "anyOf", "allOf", "not"].includes(key))) throw new HttpError(400, "Unsupported tool argument schema");
 }
 async function rpc(token: string, body: unknown, protocol?: string, sessionId?: string): Promise<{ value: Record<string, unknown>; sessionId: string | null }> {
-  const response = await fetch(ENDPOINT, { method: "POST", redirect: "error", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", Accept: "application/json, text/event-stream", ...(protocol ? { "MCP-Protocol-Version": protocol } : {}), ...(sessionId ? { "Mcp-Session-Id": sessionId } : {}) }, body: JSON.stringify(body), signal: AbortSignal.timeout(15_000) });
+  const response = await fetch(ENDPOINT, { method: "POST", redirect: "manual", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", Accept: "application/json, text/event-stream", ...(protocol ? { "MCP-Protocol-Version": protocol } : {}), ...(sessionId ? { "Mcp-Session-Id": sessionId } : {}) }, body: JSON.stringify(body), signal: AbortSignal.timeout(15_000) });
   if (!response.ok) throw new HttpError(502, "Linear MCP connection rejected");
   const contentType = response.headers.get("content-type") ?? "";
   let value: unknown;
@@ -87,7 +87,7 @@ export async function openReadOnlyMcp(env: Env, org: string, connectionVersion: 
   object(initialized.value.serverInfo);
   const sessionId = initialized.sessionId ?? undefined;
   await check();
-  const notification = await fetch(ENDPOINT, { method: "POST", redirect: "error", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", Accept: "application/json, text/event-stream", "MCP-Protocol-Version": protocol, ...(sessionId ? { "Mcp-Session-Id": sessionId } : {}) }, body: JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }), signal: AbortSignal.timeout(15_000) });
+  const notification = await fetch(ENDPOINT, { method: "POST", redirect: "manual", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", Accept: "application/json, text/event-stream", "MCP-Protocol-Version": protocol, ...(sessionId ? { "Mcp-Session-Id": sessionId } : {}) }, body: JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }), signal: AbortSignal.timeout(15_000) });
   await notification.body?.cancel();
   await check();
   if (notification.status !== 202 && notification.status !== 204) throw new HttpError(502, "MCP initialization was not acknowledged");
@@ -140,7 +140,7 @@ export async function testMcp(env: Env, org: string): Promise<{ connected: boole
     object(initialized.value.serverInfo);
     if (!capabilities.tools || typeof capabilities.tools !== "object") throw new HttpError(502, "MCP server does not advertise tools");
     const headers = { Authorization: `Bearer ${token}`, "Content-Type": "application/json", Accept: "application/json, text/event-stream", "MCP-Protocol-Version": protocol, ...(initialized.sessionId ? { "Mcp-Session-Id": initialized.sessionId } : {}) };
-    const notification = await fetch(ENDPOINT, { method: "POST", redirect: "error", headers, body: JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }), signal: AbortSignal.timeout(15_000) });
+    const notification = await fetch(ENDPOINT, { method: "POST", redirect: "manual", headers, body: JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }), signal: AbortSignal.timeout(15_000) });
     if (notification.status !== 202 && notification.status !== 204) throw new HttpError(502, "MCP initialization was not acknowledged");
     await notification.body?.cancel();
     const tools: string[] = [];

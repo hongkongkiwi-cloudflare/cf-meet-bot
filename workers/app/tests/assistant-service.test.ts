@@ -83,7 +83,7 @@ async function fixture(t: TestContext) {
   t.mock.method(globalThis, "fetch", (async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = new Request(input, init);
     assert.equal(request.url, MCP, "Only the fixed read-only Linear MCP endpoint is reachable");
-    assert.equal(request.method, "POST"); assert.equal(request.redirect, "error");
+    assert.equal(request.method, "POST"); assert.equal(request.redirect, "manual");
     const token = request.headers.get("authorization") ?? "";
     assert.ok(["Bearer fixture-org", "Bearer fixture-other"].includes(token), "MCP must use the decrypted current workspace credential");
     const rpc = await request.json() as { id?: number; method: string; params?: Record<string, unknown> };

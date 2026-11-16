@@ -226,7 +226,7 @@ test("Calendar sync uses the configured horizon on every page and reconciles onl
     assert.equal(url.searchParams.get("singleEvents"), "true");
     assert.equal(url.searchParams.get("orderBy"), "startTime");
     assert.equal(init?.method ?? "GET", "GET");
-    assert.equal(init?.redirect, "error");
+    assert.equal(init?.redirect, "manual");
     assert.equal(new Headers(init?.headers).get("authorization"), "Bearer test-calendar-token");
     assert.equal(url.searchParams.get("pageToken"), calls === 1 ? null : "second");
     assert.ok(calls <= 2);

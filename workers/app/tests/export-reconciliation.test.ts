@@ -83,7 +83,7 @@ async function fixture(t: TestContext, revision = 0) {
     }
     if (!seeding && target.origin === "https://docs.googleapis.com" && target.pathname === `/v1/documents/${documentId}` && method === "GET") {
       reads++;
-      assert.equal(init?.redirect, "error", "Readback must not follow redirects with provider credentials");
+      assert.equal(init?.redirect, "manual", "Readback must not follow redirects with provider credentials");
       assert.equal(new Headers(init?.headers).get("Authorization"), "Bearer local-provider-token");
       await onRead();
       return response();
@@ -92,7 +92,7 @@ async function fixture(t: TestContext, revision = 0) {
       const body = JSON.parse(String(init?.body)) as { query: string; variables: Record<string, unknown> };
       if (/^\s*query\b/.test(body.query) && /\bissue\s*\(/.test(body.query) && Object.values(body.variables).includes(issueId)) {
         reads++;
-        assert.equal(init?.redirect, "error");
+        assert.equal(init?.redirect, "manual");
         return Response.json({ data: { issue: { id: issueId, url: issueUrl, title: summary.actions[0].text, description: "Prepare the release.\n\nTranscript evidence: s1" } } });
       }
     }

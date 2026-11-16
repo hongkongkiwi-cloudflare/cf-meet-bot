@@ -60,7 +60,7 @@ test("fresh primary GET precedes exact self-only conditional PATCH without a Mee
   const id = "custom_id-1@example.com/part?query#fragment";
   f.provider.mock.mockImplementation(async (input, init) => {
     const url = `https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(id)}`;
-    assert.equal(init?.redirect, "error");
+    assert.equal(init?.redirect, "manual");
     assert.ok(init?.signal);
     assert.equal(new Headers(init?.headers).get("authorization"), "Bearer private-token");
     if (init?.method === "GET") { assert.equal(String(input), url); return Response.json(invitation(id)); }
