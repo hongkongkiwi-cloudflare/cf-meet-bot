@@ -1,0 +1,60 @@
+name: Verify
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      WRANGLER_SEND_METRICS: "false"
+      CARGO_BUILD_JOBS: "2"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: pnpm/action-setup@v4
+        with:
+          version: "11.24.0"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: Install JavaScript dependencies without lifecycle scripts
+        run: |
+          pnpm --dir workers/app install --frozen-lockfile --ignore-scripts
+          pnpm --dir workers/pipeline install --frozen-lockfile --ignore-scripts
+          pnpm --dir workers/orchestrator install --frozen-lockfile --ignore-scripts
+          pnpm --dir apps/web install --frozen-lockfile --ignore-scripts
+      - name: Verify Rust
+        run: |
+          cargo fmt --all -- --check
+          cargo check --locked --all-targets
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
+      - name: Verify product APIs
+        run: |
+          pnpm --dir workers/app run typecheck
+          pnpm --dir workers/app test
+          pnpm --dir workers/pipeline run typecheck
+          pnpm --dir workers/pipeline test
+          pnpm --dir workers/orchestrator run typecheck
+          pnpm --dir workers/orchestrator test
+      - name: Build dashboard and Worker bundles without deployment
+        run: |
+          pnpm --dir apps/web run build
+          pnpm --dir workers/app run build
+          pnpm --dir workers/pipeline run build
+          # The orchestrator dry-run builds the container image first, which needs Docker and a
+          # full Rust image build; its wrangler config is covered by typecheck and tests instead.

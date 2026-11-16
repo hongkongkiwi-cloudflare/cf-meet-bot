@@ -1,0 +1,20 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { handleScheduledRequest } from "../src/scheduling.ts";
+const token = "scheduler-token-that-has-at-least-32-bytes";
+const runId = "123e4567-e89b-42d3-a456-426614174000";
+test("scheduled runner uses a separate machine secret and per-run fixed native start without activation", async () => {
+  const calls: Array<{ name: string; request: Request }> = [];
+  const env = { SCHEDULER_TOKEN: token, CAPTURE_AUTH_TOKEN: "capture-token", CAPTURE_CONTAINER: { getByName(name: string) { return { async fetch(request: Request) { calls.push({ name, request }); return Response.json({ phase: "awaiting_activation" }, { status: 202 }); } }; } } };
+  const request = (body: unknown, secret = token) => new Request("https://runner/internal/schedules/start", { method: "POST", headers: { Authorization: `Bearer ${secret}`, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  assert.equal((await handleScheduledRequest(request({ runId, meetUrl: "https://meet.google.com/abc-defg-hij" }, "capture-token"), env)).status, 401);
+  assert.equal((await handleScheduledRequest(request({ runId, meetUrl: "https://evil.example/" }), env)).status, 400);
+  assert.equal((await handleScheduledRequest(request({ runId, meetUrl: "https://meet.google.com/abc-defg-hij", activate: true }), env)).status, 400);
+  assert.equal(calls.length, 0);
+  assert.equal((await handleScheduledRequest(request({ runId, meetUrl: "https://meet.google.com/abc-defg-hij" }), env)).status, 202);
+  assert.equal(calls[0].name, `scheduled-${runId}`);
+  assert.equal(new URL(calls[0].request.url).pathname, "/start-scheduled");
+  assert.deepEqual(await calls[0].request.json(), { run_id: runId, meet_url: "https://meet.google.com/abc-defg-hij", consent_acknowledged: true });
+  assert.equal(calls[0].request.headers.get("Authorization"), "Bearer capture-token");
+  assert.equal(calls[0].request.headers.get("X-Capture-Scheduled"), "1");
+});
