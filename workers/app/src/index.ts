@@ -7,6 +7,7 @@ import { approveWorkspaceTools, runAssistantEvent } from "./assistant-service.ts
 import { getOperationalHealth, recordAudit, reserveUsage, saveUsageLimits, settleUsage } from "./operations.ts";
 import { getCurrentRevision, requestRevision } from "./meeting-revisions.ts";
 import { reconcileExport } from "./export-reconciliation.ts";
+import { retryProcessing } from "./processing-retry.ts";
 import { issueChatBridgeCapability, handleChatBridgeEvent } from "./chat-bridge.ts";
 import type { RevisionEnv } from "./meeting-revisions.ts";
 import { callbackOAuth, csrf, session, startOAuth } from "./auth.ts";
@@ -131,6 +132,11 @@ async function route(request: Request, env: Env): Promise<Response> {
     const result = await exportMeetingNotes(env, principal, download[1], download[2] as "markdown" | "json" | "vtt" | "srt");
     if (!/^[A-Za-z0-9_.-]+$/.test(result.filename)) throw new HttpError(500, "Invalid export filename");
     return new Response(result.body, { headers: { "Content-Type": result.contentType, "Content-Disposition": `attachment; filename="${result.filename}"`, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
+  }
+  const processingRetry = path.match(/^\/api\/meetings\/([^/]+)\/processing\/retry$/);
+  if (request.method === "POST" && processingRetry) {
+    requireAuth(principal, "configure");
+    return json(await retryProcessing(env, org, processingRetry[1]));
   }
   const deletion = path.match(/^\/api\/meetings\/([^/]+)$/);
   if (request.method === "DELETE" && deletion) {
@@ -264,6 +270,14 @@ async function route(request: Request, env: Env): Promise<Response> {
     const artifactData = revised ? { transcript: revised.transcript, summary: revised.summary } : await artifacts(env, org, meeting);
     const exports = await exportStatuses(env, org, meeting.id, meeting.generation, revised?.revision ?? 0, principal.role === "owner" || principal.role === "admin");
     const noteExports = await noteExportStatuses(env, org, meeting.id, meeting.generation, revised?.revision ?? 0, principal.role === "owner" || principal.role === "admin");
+    const failure = await env.JOBS.prepare(`SELECT f.code, f.attempts, f.recorded_at FROM processing_failures f
+      JOIN meeting_jobs j ON j.organization_id = f.organization_id AND j.meeting_id = f.meeting_id AND j.generation = f.generation
+      JOIN meeting_heads h ON h.organization_id = j.organization_id AND h.meeting_id = j.meeting_id AND h.generation = j.generation
+      WHERE f.organization_id = ? AND f.meeting_id = ? AND f.generation = ? AND j.tombstoned = 0 AND h.tombstoned = 0
+        AND j.state IN ('pending', 'transcribed')
+        AND NOT EXISTS (SELECT 1 FROM deleted_meetings d WHERE d.organization_id = j.organization_id AND d.meeting_id = j.meeting_id)`)
+      .bind(org, meeting.id, meeting.generation).first<{ code: string; attempts: number; recorded_at: number }>();
+    const processingFailure = failure ? { code: failure.code, attempts: failure.attempts, recordedAt: failure.recorded_at } : null;
     // Final authorization check immediately before synchronous response construction, so a
     // mid-read revocation or deletion cannot leak private content through buffered artifacts.
     const live = await env.JOBS.prepare(`SELECT 1 FROM memberships m WHERE m.organization_id = ? AND m.user_id = ?
@@ -272,7 +286,7 @@ async function route(request: Request, env: Env): Promise<Response> {
       AND COALESCE((SELECT revision FROM meeting_revision_heads WHERE organization_id = ? AND meeting_id = ? AND generation = ?), 0) = ?`)
       .bind(org, principal.userId, org, meeting.id, org, meeting.id, meeting.generation, org, meeting.id, meeting.generation, revised?.revision ?? 0).first();
     if (!live) return json({ error: "Not found" }, 404);
-    return json({ revision: revised?.revision ?? 0, meeting, captureSchedule: captureSchedule ? { ...captureSchedule, ...cancellation } : null, ...meetingSettingsData, ...artifactData, exports, noteExports });
+    return json({ revision: revised?.revision ?? 0, meeting, captureSchedule: captureSchedule ? { ...captureSchedule, ...cancellation } : null, ...meetingSettingsData, ...artifactData, exports, noteExports, processingFailure });
   }
   const override = /^\/api\/meetings\/([^/]+)\/settings$/.exec(path);
   if (request.method === "PUT" && override) {

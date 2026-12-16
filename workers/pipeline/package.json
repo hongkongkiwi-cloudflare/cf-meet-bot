@@ -1,5 +1,5 @@
 {
-  "name": "@cmt/pipeline",
+  "name": "@cf-meet-bot/pipeline",
   "private": true,
   "type": "module",
   "scripts": {

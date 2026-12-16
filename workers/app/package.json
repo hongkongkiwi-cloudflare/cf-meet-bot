@@ -1,5 +1,5 @@
 {
-  "name": "@cmt/app",
+  "name": "@cf-meet-bot/app",
   "private": true,
   "type": "module",
   "scripts": {

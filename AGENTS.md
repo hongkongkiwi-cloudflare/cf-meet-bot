@@ -1,4 +1,4 @@
-# cf-meet-transcription agent notes
+# cf-meet-bot agent notes
 
 Google Meet capture spike: Rust capture supervisor (`crates/capture-agent`), Cloudflare Workers
 (`workers/app` product API, `workers/pipeline` delayed processing, `workers/orchestrator` capture

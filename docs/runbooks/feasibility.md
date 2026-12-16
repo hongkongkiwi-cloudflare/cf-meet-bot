@@ -79,7 +79,7 @@ No deployment, account resource creation, live meeting join, or paid inference i
 - Wrangler dry-run did not complete: it requires a Docker-compatible CLI to build the configured image, but this machine uses Apple Containers. No Docker installation or alternative runtime was introduced.
 - Apple Containers built and ran the linux/amd64 image. The non-root Rust service returned HTTP 200 health; sandboxed Chromium rendered `about:blank` with DBus warnings. No real meeting or Deepgram inference was attempted.
 
-The local image can be built with `container build --platform linux/amd64 --cpus 2 --memory 3G -t cmt-capture-spike:local -f containers/meet/Dockerfile .`. Evaluate the supported prebuilt-registry-image path before deployment. Do not claim that setting `WRANGLER_DOCKER_BIN=container` makes the two CLIs compatible without testing it.
+The local image can be built with `container build --platform linux/amd64 --cpus 2 --memory 3G -t cf-meet-bot-capture:local -f containers/meet/Dockerfile .`. Evaluate the supported prebuilt-registry-image path before deployment. Do not claim that setting `WRANGLER_DOCKER_BIN=container` makes the two CLIs compatible without testing it.
 
 ## Required evidence before continuing
 

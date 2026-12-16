@@ -16,6 +16,7 @@ import { D1ProcessingOutbox } from "./outbox.ts";
 import type { ProcessingQueue } from "./outbox.ts";
 import { handleChunkIngestion } from "./chunk-ingestion.ts";
 import { D1ChunkIngestionRepository } from "./chunk-repository.ts";
+import { handleProcessingRetry } from "./processing-retry.ts";
 
 function validJob(job: MeetingJob): boolean {
   try { validateJob(job); return true; } catch { return false; }
@@ -44,6 +45,12 @@ function fetch(request: Request, env?: IngestionEnv): Response | Promise<Respons
     const url = new URL(request.url);
     if (request.method === "GET" && url.pathname === "/health" && !url.search) return Response.json({ status: "ok", service: "delayed-processing" });
     return new Response("Not found", { status: 404 });
+  }
+  if (new URL(request.url).pathname === "/internal/processing-retry") {
+    return handleProcessingRetry(request, {
+      adminToken: env.INGEST_ADMIN_TOKEN, signingKey: env.INGEST_SIGNING_KEY, schedulerToken: env.INGEST_SCHEDULER_TOKEN,
+      db: env.JOBS, queue: env.PROCESSING_QUEUE,
+    });
   }
   if (new URL(request.url).pathname.startsWith("/internal/chunked-capture-attempts")) {
     return handleChunkIngestion(request, {
