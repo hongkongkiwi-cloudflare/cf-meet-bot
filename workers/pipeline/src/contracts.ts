@@ -39,6 +39,7 @@ export interface JobRepository {
   saveTranscript(job: MeetingJob, claimId: string, transcriptKey: string): Promise<boolean>;
   markReady(job: MeetingJob, claimId: string, output: { transcriptKey: string; summaryKey: string }): Promise<boolean>;
   release(job: MeetingJob, claimId: string): Promise<void>;
+  recordFailure?(job: MeetingJob, code: "processing_exhausted" | "usage_limit", attempts: number): Promise<void>;
 }
 
 export interface StoredObject {
@@ -64,6 +65,7 @@ export interface PipelineDependencies {
   };
   maxAudioBytes?: number;
   recoverArtifacts?: boolean;
+  quota?: import("./quota.ts").InferenceQuota;
 }
 
 export type ProcessResult =

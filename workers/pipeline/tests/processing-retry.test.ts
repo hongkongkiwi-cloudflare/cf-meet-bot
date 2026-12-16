@@ -66,6 +66,17 @@ test("failed processing can be queued again and clears the failure ledger only a
   } finally { f.sqlite.close(); }
 });
 
+test("usage limit failures are retryable after a workspace raises its limit", async () => {
+  const f = fixture();
+  try {
+    f.sqlite.exec("UPDATE processing_failures SET code = 'usage_limit', attempts = 1");
+    const response = await worker.fetch(request(), f.env);
+    assert.equal(response.status, 202);
+    assert.deepEqual(f.sent, [JOB]);
+    assert.equal(f.sqlite.prepare("SELECT COUNT(*) AS count FROM processing_failures").get()!.count, 0);
+  } finally { f.sqlite.close(); }
+});
+
 test("retry rejects busy, finished, tombstoned, deleted and wrong-tenant jobs without sending", async () => {
   const f = fixture();
   try {

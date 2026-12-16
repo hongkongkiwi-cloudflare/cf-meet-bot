@@ -68,7 +68,7 @@ export async function retryFailedProcessing(job: MeetingJob, deps: Pick<Processi
     JOIN meeting_jobs j ON j.organization_id = f.organization_id AND j.meeting_id = f.meeting_id AND j.generation = f.generation
     JOIN meeting_heads h ON h.organization_id = j.organization_id AND h.meeting_id = j.meeting_id AND h.generation = j.generation
     WHERE f.organization_id = ? AND f.meeting_id = ? AND f.generation = ?
-      AND f.code = 'processing_exhausted' AND j.tombstoned = 0 AND h.tombstoned = 0
+      AND f.code IN ('processing_exhausted', 'usage_limit') AND j.tombstoned = 0 AND h.tombstoned = 0
       AND j.state IN ('pending', 'transcribed')
       AND (j.claim_id IS NULL OR j.lease_until <= ?)
       AND NOT EXISTS (SELECT 1 FROM deleted_meetings d WHERE d.organization_id = j.organization_id AND d.meeting_id = j.meeting_id)`)

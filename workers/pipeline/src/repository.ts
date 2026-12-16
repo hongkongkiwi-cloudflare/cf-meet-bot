@@ -46,14 +46,18 @@ export class D1JobRepository implements JobRepository {
     return { ...job, claimId, state: "pending", tombstoned: true, audioKey: `${objectPrefix(job)}audio`, transcriptKey: null };
   }
   async recordExhausted(job: MeetingJob, attempts: number): Promise<void> {
-    const identity = this.identity(job);
     if (!Number.isSafeInteger(attempts) || attempts < 5) throw new Error("Invalid exhausted attempt count");
+    await this.recordFailure(job, "processing_exhausted", attempts);
+  }
+  async recordFailure(job: MeetingJob, code: "processing_exhausted" | "usage_limit", attempts: number): Promise<void> {
+    const identity = this.identity(job);
+    if (!["processing_exhausted", "usage_limit"].includes(code) || !Number.isSafeInteger(attempts) || attempts < 1) throw new Error("Invalid processing failure");
     await this.db.prepare(`INSERT INTO processing_failures (organization_id, meeting_id, generation, code, attempts, recorded_at)
-      SELECT organization_id, meeting_id, generation, 'processing_exhausted', ?, ? FROM meeting_jobs
+      SELECT organization_id, meeting_id, generation, ?, ?, ? FROM meeting_jobs
       WHERE ${IDENTITY} AND tombstoned = 0 AND state != 'ready' AND ${LIVE}
       ON CONFLICT (organization_id, meeting_id, generation) DO UPDATE SET
-        attempts = MAX(processing_failures.attempts, excluded.attempts), recorded_at = excluded.recorded_at`)
-      .bind(attempts, this.now(), ...identity).run();
+        code = excluded.code, attempts = MAX(processing_failures.attempts, excluded.attempts), recorded_at = excluded.recorded_at`)
+      .bind(code, attempts, this.now(), ...identity).run();
   }
   async isCurrent(job: MeetingJob, claimId: string): Promise<boolean> {
     return await this.db.prepare(`SELECT 1 AS present FROM meeting_jobs WHERE ${IDENTITY}

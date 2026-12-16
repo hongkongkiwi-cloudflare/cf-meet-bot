@@ -4,7 +4,7 @@ import type { TestContext } from "node:test";
 import { DatabaseSync } from "node:sqlite";
 import type { SQLInputValue } from "node:sqlite";
 import { readFileSync, readdirSync } from "node:fs";
-import { getOperationalHealth, recordAudit, reserveUsage, saveUsageLimits, settleUsage } from "../src/operations.ts";
+import { getAuditEvents, getFailedJobs, getOperationalHealth, recordAudit, reserveUsage, saveUsageLimits, settleUsage } from "../src/operations.ts";
 import type { UsageKind, UsageLimits, UsageRequest } from "../src/operations.ts";
 import type { AuthSession } from "../src/auth.ts";
 import { HttpError } from "../src/runtime.ts";
@@ -174,7 +174,7 @@ test("settlement keeps unknown or succeeded work charged and releases only a sti
 
 test("audit persists only allowlisted action and identity metadata and rejects content or credential fields", async t => {
   const f = fixture(t);
-  const actions = ["capture_scheduled", "capture_cancelled", "meeting_deleted", "settings_changed", "tool_approved"] as const;
+  const actions = ["capture_scheduled", "capture_cancelled", "meeting_deleted", "settings_changed", "tool_approved", "processing_retried", "notes_revised", "usage_limits_changed"] as const;
   for (const action of actions) await recordAudit(f.env, member, { action, meetingId: "meeting" });
   await recordAudit(f.env, other, { action: "settings_changed" });
   const rows = f.sqlite.prepare("SELECT * FROM audit_events ORDER BY organization_id, action").all();
@@ -200,4 +200,23 @@ test("audit persists only allowlisted action and identity metadata and rejects c
   for (const privateValue of [auth.tokenHash, auth.csrfToken, auth.email, "fixture-private-transcript", "fixture-private-prompt", "fixture-private-token", f.env.GOOGLE_CLIENT_SECRET, f.env.LINEAR_CLIENT_SECRET, f.env.TOKEN_ENCRYPTION_KEY]) {
     assert.ok(!exposed.includes(privateValue), "Audit and health must not persist or expose content or credentials");
   }
+});
+
+test("operations failure list and audit trail stay tenant scoped and content free", async t => {
+  const f = fixture(t);
+  f.job("org", "failed-meeting", 1, "pending", true, 0, true);
+  f.job("org", "ready-meeting", 1, "ready", true, 0, true);
+  f.job("other", "foreign-failure", 1, "pending", true, 0, true);
+  await recordAudit(f.env, member, { action: "processing_retried", meetingId: "failed-meeting" });
+  await recordAudit(f.env, other, { action: "notes_revised", meetingId: "foreign-failure" });
+  const failures = await getFailedJobs(f.env, member);
+  assert.deepEqual(failures.failures.map(item => [item.meetingId, item.generation, item.code, item.attempts, item.title]), [["failed-meeting", 1, "processing_exhausted", 5, null]]);
+  assert.equal((await getFailedJobs(f.env, other)).failures[0].meetingId, "foreign-failure");
+  const audit = await getAuditEvents(f.env, member);
+  assert.equal(audit.events.length, 1);
+  assert.equal(audit.events[0].action, "processing_retried");
+  assert.equal(audit.events[0].meetingId, "failed-meeting");
+  assert.equal(audit.events[0].actorEmail, "member@example.test");
+  assert.equal((await getAuditEvents(f.env, other)).events[0].action, "notes_revised");
+  for (const privateValue of [auth.tokenHash, auth.csrfToken, "fixture-private"]) assert.ok(!JSON.stringify({ audit, failures }).includes(privateValue));
 });

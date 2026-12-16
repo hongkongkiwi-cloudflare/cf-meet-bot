@@ -17,6 +17,7 @@ import type { ProcessingQueue } from "./outbox.ts";
 import { handleChunkIngestion } from "./chunk-ingestion.ts";
 import { D1ChunkIngestionRepository } from "./chunk-repository.ts";
 import { handleProcessingRetry } from "./processing-retry.ts";
+import { D1InferenceQuota, QuotaExceededError } from "./quota.ts";
 
 function validJob(job: MeetingJob): boolean {
   try { validateJob(job); return true; } catch { return false; }
@@ -77,14 +78,20 @@ export default {
       const repository = new D1JobRepository(env.JOBS);
       try {
         const result = await processMeeting(message.body, {
-          repository, storage: new R2PrivateStorage(env.ARTIFACTS), recoverArtifacts: true,
+          repository, storage: new R2PrivateStorage(env.ARTIFACTS), recoverArtifacts: true, quota: new D1InferenceQuota(env.JOBS),
           transcriber: new DeepgramTranscriber(env.DEEPGRAM_API_KEY), summarizer: new WorkersAiSummarizer(env.AI, await effectiveSummarySettings(env.JOBS, message.body)),
         });
         if (result.status === "skipped" && result.reason === "busy") {
           if (message.attempts >= 5) await repository.recordExhausted(message.body, message.attempts);
           message.retry({ delaySeconds: 300 });
         } else message.ack();
-      } catch {
+      } catch (error) {
+        if (error instanceof QuotaExceededError) {
+          // Quota exhaustion is terminal for this delivery; the user raises the limit or next month resets it, then retries.
+          await repository.recordFailure(message.body, "usage_limit", Math.max(1, message.attempts));
+          message.ack();
+          continue;
+        }
         // A failed ledger write rejects the batch instead of acknowledging an unrecorded failure.
         if (message.attempts >= 5 && validJob(message.body)) await repository.recordExhausted(message.body, message.attempts);
         // Queue max_retries forwards exhausted deliveries to the private DLQ.

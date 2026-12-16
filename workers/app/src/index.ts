@@ -4,7 +4,7 @@ import type { GovernanceEnv } from "./meeting-governance.ts";
 import { serveMeetingAudio } from "./meeting-audio.ts";
 import { syncConnectedCalendars } from "./calendar-incremental.ts";
 import { approveWorkspaceTools, runAssistantEvent } from "./assistant-service.ts";
-import { getOperationalHealth, recordAudit, reserveUsage, saveUsageLimits, settleUsage } from "./operations.ts";
+import { getAuditEvents, getFailedJobs, getOperationalHealth, recordAudit, reserveUsage, saveUsageLimits, settleUsage } from "./operations.ts";
 import { getCurrentRevision, requestRevision } from "./meeting-revisions.ts";
 import { reconcileExport } from "./export-reconciliation.ts";
 import { retryProcessing } from "./processing-retry.ts";
@@ -90,9 +90,13 @@ async function route(request: Request, env: Env): Promise<Response> {
     return json(await reconcileExport(env, principal, await requestJson(request) as unknown as Parameters<typeof reconcileExport>[2]));
   }
   if (request.method === "GET" && path === "/api/operations") return json(await getOperationalHealth(env, principal));
+  if (request.method === "GET" && path === "/api/operations/failures") return json(await getFailedJobs(env, principal));
+  if (request.method === "GET" && path === "/api/operations/audit") return json(await getAuditEvents(env, principal));
   if (request.method === "PUT" && path === "/api/operations/limits") {
     requireAuth(principal, "configure");
-    return json(await saveUsageLimits(env, principal, await requestJson(request) as unknown as Parameters<typeof saveUsageLimits>[2]));
+    const limits = await saveUsageLimits(env, principal, await requestJson(request) as unknown as Parameters<typeof saveUsageLimits>[2]);
+    await recordAudit(env, principal, { action: "usage_limits_changed" });
+    return json(limits);
   }
   if (request.method === "POST" && path === "/api/assistant/tools/approve") {
     requireAuth(principal, "configure");
@@ -136,7 +140,9 @@ async function route(request: Request, env: Env): Promise<Response> {
   const processingRetry = path.match(/^\/api\/meetings\/([^/]+)\/processing\/retry$/);
   if (request.method === "POST" && processingRetry) {
     requireAuth(principal, "configure");
-    return json(await retryProcessing(env, org, processingRetry[1]));
+    const result = await retryProcessing(env, org, processingRetry[1]);
+    await recordAudit(env, principal, { action: "processing_retried", meetingId: processingRetry[1] });
+    return json(result);
   }
   const deletion = path.match(/^\/api\/meetings\/([^/]+)$/);
   if (request.method === "DELETE" && deletion) {
@@ -247,7 +253,9 @@ async function route(request: Request, env: Env): Promise<Response> {
   if (revisionRoute && request.method === "POST") {
     requireAuth(principal, "configure");
     const body = await requestJson(request, 2 * 1024 * 1024) as unknown as Parameters<typeof requestRevision>[3];
-    return json(await requestRevision(revisions(env), principal, revisionRoute[1], body));
+    const result = await requestRevision(revisions(env), principal, revisionRoute[1], body);
+    await recordAudit(env, principal, { action: "notes_revised", meetingId: revisionRoute[1] });
+    return json(result);
   }
   const audio = path.match(/^\/api\/meetings\/([^/]+)\/audio$/);
   if (audio) {

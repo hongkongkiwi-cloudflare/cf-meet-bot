@@ -76,6 +76,7 @@ test("meeting detail exposes a failed processing job and authorized retry queues
   assert.equal(calls[0].headers.get("authorization"), `Bearer ${SCHEDULER}`);
   assert.equal(calls[0].headers.get("content-type"), "application/json");
   assert.deepEqual(JSON.parse(await calls[0].text()), { organizationId: "org", meetingId: "meeting", generation: 1 });
+  assert.equal(f.sqlite.prepare("SELECT action, actor_user_id, meeting_id FROM audit_events").get()!.action, "processing_retried");
   assert.ok(!JSON.stringify(await worker.fetch(new Request(`${f.env.APP_ORIGIN}/api/meetings/meeting`, { headers: f.headers }), f.env)).includes(SCHEDULER));
 });
 

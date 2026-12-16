@@ -9,7 +9,8 @@ export interface UsageRequest { operationId: string; kind: UsageKind; units: num
 const DEFAULTS: UsageLimits = { capture_seconds: 360000, transcription_seconds: 360000, summary_requests: 1000, assistant_requests: 1000 };
 const KINDS = Object.keys(DEFAULTS) as UsageKind[];
 const ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/;
-const ACTIONS = ["capture_scheduled", "capture_cancelled", "meeting_deleted", "settings_changed", "tool_approved"];
+const ACTIONS = ["capture_scheduled", "capture_cancelled", "meeting_deleted", "settings_changed", "tool_approved", "processing_retried", "notes_revised", "usage_limits_changed"] as const;
+export type AuditAction = typeof ACTIONS[number];
 const month = () => new Date().toISOString().slice(0, 7);
 
 async function membership(env: Env, auth: AuthSession | Pick<AuthSession, "organizationId" | "userId">, admin = false): Promise<void> {
@@ -94,10 +95,30 @@ export async function getOperationalHealth(env: Env, auth: AuthSession): Promise
     .bind(org).first<{ count: number }>();
   return { limits: await limitsFor(env, org), used: await usedFor(env, org, month()), pendingJobs: counts!.pendingJobs, failedJobs: counts!.failedJobs, pendingDeletions: deletions!.count };
 }
-export async function recordAudit(env: Env, auth: AuthSession, input: { action: "capture_scheduled" | "capture_cancelled" | "meeting_deleted" | "settings_changed" | "tool_approved"; meetingId?: string }): Promise<void> {
+export async function getFailedJobs(env: Env, auth: AuthSession): Promise<{ failures: Array<{ meetingId: string; generation: number; code: string; attempts: number; recordedAt: number; title: string | null }> }> {
+  await membership(env, auth);
+  const rows = await env.JOBS.prepare(`SELECT f.meeting_id AS meetingId, f.generation, f.code, f.attempts, f.recorded_at AS recordedAt, e.title
+    FROM processing_failures f
+    JOIN meeting_jobs j ON j.organization_id = f.organization_id AND j.meeting_id = f.meeting_id AND j.generation = f.generation
+    JOIN meeting_heads h ON h.organization_id = j.organization_id AND h.meeting_id = j.meeting_id AND h.generation = j.generation
+    LEFT JOIN calendar_events e ON e.organization_id = f.organization_id AND e.id = f.meeting_id
+    WHERE f.organization_id = ? AND j.tombstoned = 0 AND h.tombstoned = 0 AND j.state IN ('pending', 'transcribed')
+      AND NOT EXISTS (SELECT 1 FROM deleted_meetings d WHERE d.organization_id = j.organization_id AND d.meeting_id = j.meeting_id)
+    ORDER BY f.recorded_at DESC, f.meeting_id LIMIT 50`).bind(auth.organizationId).all<{ meetingId: string; generation: number; code: string; attempts: number; recordedAt: number; title: string | null }>();
+  return { failures: rows.results };
+}
+export async function getAuditEvents(env: Env, auth: AuthSession): Promise<{ events: Array<{ id: string; action: AuditAction; meetingId: string | null; actorEmail: string; createdAt: number }> }> {
+  await membership(env, auth);
+  const rows = await env.JOBS.prepare(`SELECT a.id, a.action, a.meeting_id AS meetingId, u.email AS actorEmail, a.created_at AS createdAt
+    FROM audit_events a JOIN users u ON u.id = a.actor_user_id
+    WHERE a.organization_id = ? ORDER BY a.created_at DESC, a.id DESC LIMIT 50`).bind(auth.organizationId)
+    .all<{ id: string; action: AuditAction; meetingId: string | null; actorEmail: string; createdAt: number }>();
+  return { events: rows.results };
+}
+export async function recordAudit(env: Env, auth: AuthSession, input: { action: AuditAction; meetingId?: string }): Promise<void> {
   await membership(env, auth);
   const value = object(input);
-  if (Object.keys(value).some(key => key !== "action" && key !== "meetingId") || typeof input.action !== "string" || !ACTIONS.includes(input.action) || (input.meetingId !== undefined && (typeof input.meetingId !== "string" || !ID.test(input.meetingId)))) throw new HttpError(400, "Invalid audit event");
+  if (Object.keys(value).some(key => key !== "action" && key !== "meetingId") || typeof input.action !== "string" || !(ACTIONS as readonly string[]).includes(input.action) || (input.meetingId !== undefined && (typeof input.meetingId !== "string" || !ID.test(input.meetingId)))) throw new HttpError(400, "Invalid audit event");
   const result = await env.JOBS.prepare(`INSERT INTO audit_events (id, organization_id, actor_user_id, meeting_id, action, created_at)
     SELECT ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM memberships WHERE organization_id = ? AND user_id = ?)`)
     .bind(crypto.randomUUID(), auth.organizationId, auth.userId, input.meetingId ?? null, input.action, Date.now(), auth.organizationId, auth.userId).run();

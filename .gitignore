@@ -1,17 +1,64 @@
+# Build artifacts
 /target/
+**/target/
+/dist/
+**/dist/
+*.wasm
+
+# Node / JS
+node_modules/
+**/node_modules/
+*.tsbuildinfo
+coverage/
+**/coverage/
+.nyc_output/
+
+# Rust
+Cargo.lock.bak
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+*.pem
+*.key
+
+# Cloudflare / Wrangler
+.wrangler/
+**/.wrangler/
+
+# Transcripts and recordings
 /transcripts/
 *.ndjson
 /recordings/
 *.wav
-.env
-.env.*
-!.env.example
+*.mp3
+*.mp4
+*.mov
+
+# OS / editor
 .DS_Store
-node_modules/
-dist/
-.wrangler/
-.dev.vars
-.dev.vars.*
+Thumbs.db
+*.swp
+*.swo
+*~
+.idea/
+.vscode/
+*.iml
+
+# Logs and temp
+*.log
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+tmp/
+temp/
+*.tmp
+
+# Harness / local agent state (must never be committed)
 .mimosa/
 .agents/
 .aios/
@@ -19,3 +66,8 @@ dist/
 .video_agent/
 .serena/
 .zcode/
+.freebuff/
+.wrangler/
+
+# Docs generated locally
+/transcripts/

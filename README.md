@@ -13,7 +13,7 @@ Local-only development: no deployment, publication, real provider grants, or liv
 - Scheduled capture: a minute cron dispatches due Calendar events to a tenant-scoped run. The bot browser opens the Meet URL; host admission and recording activation stay operator-assisted by design.
 - Transcription and notes: Deepgram Nova-3 prerecorded transcription with speaker labels when present, Workers AI summaries with decisions and actions tied to transcript segment IDs, transcript editing, immutable note revisions, and regeneration.
 - Follow-ups: approved Linear issue export, Google Docs note export, optional Slack link post, Markdown/JSON/VTT/SRT downloads, and an authorized retry for jobs that exhausted processing attempts.
-- Product controls: Google sign-in, personal and shared workspaces, invitations and ownership transfer, manual primary-Calendar sync, upcoming Meet detection, summary defaults and meeting overrides, retention and deletion, usage limits, export reconciliation, and a private web assistant backed by approved read-only Linear MCP tools.
+- Product controls: Google sign-in, personal and shared workspaces, invitations and ownership transfer, manual primary-Calendar sync, upcoming Meet detection, summary defaults and meeting overrides, retention and deletion, monthly usage limits enforced before capture scheduling and paid inference, a workspace failed-job list with retry, an audit trail for sensitive actions, export reconciliation, and a private web assistant backed by approved read-only Linear MCP tools.
 
 ## Not yet verified live
 

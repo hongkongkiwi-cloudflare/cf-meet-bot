@@ -81,6 +81,8 @@ createServer(async (request, response) => {
     if (path === '/api/retention' && request.method === 'GET') return json(response, 200, retentions.get(currentWorkspaceId) ?? { audioDays: 30, resultDays: 365 })
     if (path === '/api/retention' && request.method === 'PUT') { if (!['owner', 'admin'].includes(fixtureSession().organization.role)) return json(response, 403, { error: 'Only owners and admins can change retention.' }); if (![body.audioDays, body.resultDays].every(value => Number.isInteger(value) && value >= 0 && value <= 3650)) return json(response, 400, { error: 'Invalid retention settings.' }); retentions.set(currentWorkspaceId, body); return json(response, 200, body) }
     if (path === '/api/operations' && request.method === 'GET') return json(response, 200, { limits, used: { capture_seconds: 0, transcription_seconds: 0, summary_requests: 0, assistant_requests: 0 }, pendingJobs: 0, failedJobs: 0, pendingDeletions: [...deletions.values()].filter(item => item.status !== 'deleted').length })
+    if (path === '/api/operations/failures' && request.method === 'GET') return json(response, 200, { failures: [] })
+    if (path === '/api/operations/audit' && request.method === 'GET') return json(response, 200, { events: [] })
     if (path === '/api/operations/limits' && request.method === 'PUT') {
       if (!['owner', 'admin'].includes(fixtureSession().organization.role)) return json(response, 403, { error: 'Only owners and admins can change limits.' })
       if (Object.keys(body).length !== 4 || Object.keys(limits).some(key => !Number.isInteger(body[key]) || body[key] < 0 || body[key] > 1000000000)) return json(response, 400, { error: 'Invalid usage limits.' })
